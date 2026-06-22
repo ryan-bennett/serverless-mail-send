@@ -173,6 +173,11 @@
                 <quarkus.package.jar.enabled>false</quarkus.package.jar.enabled>
                 <skipITs>false</skipITs>
                 <quarkus.native.enabled>true</quarkus.native.enabled>
+                <!-- Build the native image inside a builder container by default so a local
+                     GraalVM/native-image installation is not required (Docker is enough).
+                     Override with -Dquarkus.native.container-build=false if you have a local
+                     GraalVM and want to build natively on the host. -->
+                <quarkus.native.container-build>true</quarkus.native.container-build>
             </properties>
         </profile>
     </profiles>

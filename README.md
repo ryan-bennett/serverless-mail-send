@@ -88,12 +88,17 @@ ministack's `/_ministack/ses/messages` inspection endpoint. **Docker is required
 
 ## Building the native Lambda package
 
-```shell
-# Requires GraalVM, or use the container build below
-./mvnw package -Dnative
+The `native` profile builds the image inside a builder container by default, so only
+**Docker** is required (no local GraalVM):
 
-# Without a local GraalVM:
-./mvnw package -Dnative -Dquarkus.native.container-build=true
+```shell
+./mvnw package -Dnative
+```
+
+If you have a local GraalVM with `native-image` installed and prefer to build on the host:
+
+```shell
+./mvnw package -Dnative -Dquarkus.native.container-build=false
 ```
 
 This produces `target/function.zip` (containing the `bootstrap` executable) for the
@@ -107,7 +112,7 @@ exists.
 
 ```shell
 # 1. Build the Lambda package
-./mvnw package -Dnative -Dquarkus.native.container-build=true
+./mvnw package -Dnative
 
 # 2. Synthesize / deploy the stack
 cd infra
