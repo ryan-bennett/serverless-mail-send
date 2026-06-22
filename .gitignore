@@ -43,3 +43,7 @@ nb-configuration.xml
 /.quarkus/cli/plugins/
 # TLS Certificates
 .certs/
+
+# AWS CDK
+cdk.out/
+infra/cdk.context.json
