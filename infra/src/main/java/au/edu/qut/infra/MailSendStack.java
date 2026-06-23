@@ -1,5 +1,6 @@
 package au.edu.qut.infra;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -47,12 +48,11 @@ public class MailSendStack extends Stack {
                 // The handler value is ignored by the custom runtime but is required by CDK.
                 .handler("not.used.in.provided.runtime")
                 .code(Code.fromAsset(FUNCTION_ZIP))
-                .architecture(Architecture.X86_64)
+                .architecture(resolveArchitecture())
                 .memorySize(256)
                 .timeout(Duration.seconds(30))
                 .logGroup(logGroup)
-                .environment(Map.of(
-                        "DISABLE_SIGNAL_HANDLERS", "true"))
+                .environment(buildEnvironment())
                 .build();
 
         // Allow sending email via SES. Scope to specific identities/regions in production.
@@ -66,11 +66,68 @@ public class MailSendStack extends Stack {
                 .description("Proofpoint SER-compatible email submission API")
                 .handler(function)
                 .proxy(true)
+                // Treat all media types as binary so API Gateway base64-decodes the binary
+                // responses that Quarkus marks with isBase64Encoded=true (e.g. the Swagger UI
+                // logo.png / favicon). Quarkus still returns text responses (JSON, JS, CSS,
+                // the OpenAPI document) without base64, which API Gateway passes through.
+                .binaryMediaTypes(List.of("*/*"))
                 .build();
 
         CfnOutput.Builder.create(this, "ApiUrl")
                 .description("Base URL of the email submission API (POST {url}v1/send)")
                 .value(api.getUrl())
                 .build();
+    }
+
+    /**
+     * Builds the Lambda environment. The default/production path only sets
+     * {@code DISABLE_SIGNAL_HANDLERS}. When integration context parameters are supplied
+     * (e.g. when deploying to ministack), additional env vars are injected to point the
+     * application's SES client at the local emulator.
+     *
+     * <p>Supported context keys (all optional):</p>
+     * <ul>
+     *   <li>{@code sesEndpointOverride} -> {@code SES_ENDPOINT_OVERRIDE}</li>
+     *   <li>{@code sesCredentialsType} -> {@code SES_CREDENTIALS_TYPE} (e.g. {@code static})</li>
+     * </ul>
+     *
+     * <p>Note: {@code AWS_REGION} and the AWS credential variables
+     * ({@code AWS_ACCESS_KEY_ID}, {@code AWS_SECRET_ACCESS_KEY}) are reserved by the Lambda
+     * runtime and are injected automatically (by real AWS or by ministack), so they are
+     * intentionally not set here.</p>
+     */
+    private Map<String, String> buildEnvironment() {
+        Map<String, String> env = new HashMap<>();
+        env.put("DISABLE_SIGNAL_HANDLERS", "true");
+
+        putIfPresent(env, "SES_ENDPOINT_OVERRIDE", "sesEndpointOverride");
+        putIfPresent(env, "SES_CREDENTIALS_TYPE", "sesCredentialsType");
+
+        return env;
+    }
+
+    private void putIfPresent(final Map<String, String> env, final String envName, final String contextKey) {
+        String value = stringContext(contextKey);
+        if (value != null && !value.isBlank()) {
+            env.put(envName, value);
+        }
+    }
+
+    /**
+     * Resolves the Lambda architecture from the optional {@code lambdaArchitecture} context
+     * key ({@code arm64} or {@code x86_64}). Defaults to {@code x86_64} to match the native
+     * build target.
+     */
+    private Architecture resolveArchitecture() {
+        String arch = stringContext("lambdaArchitecture");
+        if (arch != null && arch.equalsIgnoreCase("arm64")) {
+            return Architecture.ARM_64;
+        }
+        return Architecture.X86_64;
+    }
+
+    private String stringContext(final String key) {
+        Object value = this.getNode().tryGetContext(key);
+        return value == null ? null : value.toString();
     }
 }

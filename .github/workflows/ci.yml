@@ -78,3 +78,34 @@ jobs:
       - name: Synthesize CloudFormation
         working-directory: infra
         run: npx --yes aws-cdk@latest synth --quiet
+
+  integration:
+    name: Integration (deploy to ministack)
+    needs: native
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v4
+        with:
+          java-version: 25
+          distribution: temurin
+          cache: maven
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      # Reuse the native Lambda package built by the `native` job (ubuntu == linux/amd64,
+      # matching the Lambda runtime architecture), so the script does not rebuild it.
+      - name: Download Lambda package
+        uses: actions/download-artifact@v4
+        with:
+          name: function-zip
+          path: target
+
+      - name: Build, deploy to ministack and run end-to-end smoke test
+        run: ./infra/integration/integration-deploy.sh --no-build
+

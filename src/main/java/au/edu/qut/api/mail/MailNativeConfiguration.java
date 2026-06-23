@@ -9,6 +9,7 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
  * files are included via {@code quarkus.native.resources.includes} in application.properties.
  */
 @RegisterForReflection(classNames = {
+        "org.eclipse.angus.mail.util.MailStreamProvider",
         "org.eclipse.angus.mail.handlers.handler_base",
         "org.eclipse.angus.mail.handlers.multipart_mixed",
         "org.eclipse.angus.mail.handlers.text_plain",

@@ -12,7 +12,9 @@ import au.edu.qut.api.dto.Attachment;
 import au.edu.qut.api.dto.Content;
 import au.edu.qut.api.dto.Recipient;
 import au.edu.qut.api.dto.SendRequest;
+import jakarta.activation.CommandMap;
 import jakarta.activation.DataHandler;
+import jakarta.activation.MailcapCommandMap;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.mail.Message;
 import jakarta.mail.MessagingException;
@@ -33,6 +35,31 @@ import jakarta.mail.util.ByteArrayDataSource;
 public class MimeMessageBuilder {
 
     private static final Session SESSION = Session.getInstance(new Properties());
+
+    static {
+        registerContentHandlers();
+    }
+
+    /**
+     * Registers the Jakarta Mail (Angus) content handlers on the default command map.
+     *
+     * <p>In a GraalVM native image (and some fat-jar setups) the {@code META-INF/mailcap}
+     * resources that normally map MIME types to their {@code DataContentHandler}s are not
+     * reliably discovered, which surfaces at send time as
+     * {@code UnsupportedDataTypeException: no object DCH for MIME type multipart/*}. Adding
+     * the handlers explicitly makes message serialisation deterministic regardless of how
+     * resources are packaged. The handler classes are also registered for reflection in
+     * {@link MailNativeConfiguration}.</p>
+     */
+    private static void registerContentHandlers() {
+        MailcapCommandMap map = new MailcapCommandMap();
+        map.addMailcap("text/plain;; x-java-content-handler=org.eclipse.angus.mail.handlers.text_plain");
+        map.addMailcap("text/html;; x-java-content-handler=org.eclipse.angus.mail.handlers.text_html");
+        map.addMailcap("text/xml;; x-java-content-handler=org.eclipse.angus.mail.handlers.text_xml");
+        map.addMailcap("multipart/*;; x-java-content-handler=org.eclipse.angus.mail.handlers.multipart_mixed");
+        map.addMailcap("message/rfc822;; x-java-content-handler=org.eclipse.angus.mail.handlers.message_rfc822");
+        CommandMap.setDefaultCommandMap(map);
+    }
 
     /**
      * Builds the MIME message and serialises it to bytes.

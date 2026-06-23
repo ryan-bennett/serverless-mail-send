@@ -1,0 +1,40 @@
+# ministack (open-source AWS emulator) for the integration environment.
+#
+# The CDK stack is deployed into this ministack instance and the deployed Lambda is
+# executed by ministack via the Docker Lambda runtime (RIE). This requires:
+#   * the Docker socket mounted so ministack can launch the Lambda container, and
+#   * LAMBDA_EXECUTOR=docker.
+#
+# The Lambda RIE container reaches this gateway via host.docker.internal:4566, which is
+# why the deployed Lambda is configured with SES_ENDPOINT_OVERRIDE=http://host.docker.internal:4566.
+services:
+  ministack:
+    image: ministackorg/ministack:latest
+    container_name: serverless-mail-send-ministack
+    ports:
+      - "4566:4566"
+    environment:
+      # Run deployed Lambdas via the Docker runtime interface emulator.
+      LAMBDA_EXECUTOR: docker
+      # Default region used for the local account (000000000000).
+      DEFAULT_REGION: ${AWS_DEFAULT_REGION:-us-east-1}
+      # Shared docker network so Lambda RIE containers can be wired to ministack.
+      DOCKER_NETWORK: serverless-mail-send-integration
+    volumes:
+      # Allow ministack to launch the Lambda RIE container on the host Docker daemon.
+      - /var/run/docker.sock:/var/run/docker.sock
+    extra_hosts:
+      # Lets containers reach the host (and, transitively, this gateway) reliably.
+      - "host.docker.internal:host-gateway"
+    networks:
+      - integration
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:4566/_ministack/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+
+networks:
+  integration:
+    name: serverless-mail-send-integration

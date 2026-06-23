@@ -47,3 +47,4 @@ nb-configuration.xml
 # AWS CDK
 cdk.out/
 infra/cdk.context.json
+infra/*-outputs.json
